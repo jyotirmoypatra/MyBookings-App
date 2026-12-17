@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "105956241834",
+    "project_id": "mybookings-6a8bd",
+    "storage_bucket": "mybookings-6a8bd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:105956241834:android:f5663509cee1353573bbd3",
+        "android_client_info": {
+          "package_name": "com.shena.mybookings"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCF3bT5RQnZT9GFu_PtTHS6O2eA7DdEMVA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

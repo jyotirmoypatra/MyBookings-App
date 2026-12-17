@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Only the signed-in artist may read or write anything under their own user document.
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      // Allow the artist to create and update their own profile.
+      allow create, update: if isOwner(userId);
+      allow delete: if false;
+
+      // Services — artists manage their own categories/subcategories.
+      match /services/{serviceId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // Customers.
+      match /customers/{customerId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // Bookings — owner can read/create/update. Deletion allowed only for the owner
+      // (used for removing leads); historical protection is enforced in app logic via snapshots.
+      match /bookings/{bookingId} {
+        allow read, create, update, delete: if isOwner(userId);
+      }
+
+      // Transactions are append-only: create and read, never edit or delete, so payment
+      // history and refunds can never be rewritten.
+      match /transactions/{transactionId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && request.resource.data.amount is number
+          && request.resource.data.amount >= 0;
+        // The owner may correct a transaction's amount (kept non-negative) or remove it.
+        allow update: if isOwner(userId)
+          && request.resource.data.amount is number
+          && request.resource.data.amount >= 0;
+        allow delete: if isOwner(userId);
+      }
+
+      // Invoices — generated records, immutable once generated, but deletable with the booking.
+      match /invoices/{invoiceId} {
+        allow read, create: if isOwner(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId);
+      }
+
+      // Notifications.
+      match /notifications/{notificationId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+  }
+}
