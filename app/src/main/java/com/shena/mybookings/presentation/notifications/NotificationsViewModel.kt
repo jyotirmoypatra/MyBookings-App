@@ -23,10 +23,10 @@ class NotificationsViewModel @Inject constructor(
         .map { list -> list.count { !it.isRead } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
-    fun markRead(id: String) = viewModelScope.launch { repo.markRead(id) }
+    fun markRead(notification: AppNotification) = viewModelScope.launch { repo.markRead(notification) }
 
     fun markAllRead() = viewModelScope.launch {
-        repo.markAllRead(notifications.value.filter { !it.isRead }.map { it.id })
+        repo.markAllRead(notifications.value.filter { !it.isRead })
     }
 
     fun delete(id: String) = viewModelScope.launch { repo.delete(id) }

@@ -26,6 +26,12 @@ class BookingRepository @Inject constructor(
         else scope.bookings().orderBy("bookingDate", Query.Direction.DESCENDING)
             .snapshotsAsFlow<Booking>()
 
+    /** Forces a server fetch so the live listeners emit the freshest data (pull-to-refresh). */
+    suspend fun refresh() {
+        if (scope.uid == null) return
+        runCatching { scope.bookings().get(com.google.firebase.firestore.Source.SERVER).await() }
+    }
+
     suspend fun getBooking(id: String): Booking? = runCatching {
         scope.bookings().document(id).get().await().toObject(Booking::class.java)
     }.getOrNull()

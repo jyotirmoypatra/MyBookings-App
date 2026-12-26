@@ -13,7 +13,7 @@ object FsPaths {
 
 object AppDefaults {
     const val DEFAULT_CURRENCY = "INR"
-    const val BRAND_NAME = "ArtistryBook"
+    const val BRAND_NAME = "MyBookings"
     const val TAGLINE = "Your Beauty Business, Beautifully Managed."
 }
 

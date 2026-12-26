@@ -108,7 +108,7 @@ object InvoiceRenderer {
         c.drawRoundRect(RectF(m, hTop, r, hBottom), 34f, 34f, fill(maroon))
         val midY = (hTop + hBottom) / 2f
 
-        val biz = inv.businessSnapshot.businessName.ifBlank { "ArtistryBook" }
+        val biz = inv.businessSnapshot.businessName.ifBlank { "MyBookings" }
         val logoCx = m + 134f
         val logoCy = midY
         val logoR = 88f
@@ -214,15 +214,16 @@ object InvoiceRenderer {
         c.drawRoundRect(RectF(m, y, r, y + svcCardH), 18f, 18f, stroke(border, 2f))
         var sy = y + 18f
         services.forEach { svc ->
-            val label = when {
+            val base = when {
                 svc.categoryName.isNotBlank() && svc.subcategoryName.isNotBlank() -> "${svc.categoryName} (${svc.subcategoryName})"
                 svc.subcategoryName.isNotBlank() -> svc.subcategoryName
                 svc.categoryName.isNotBlank() -> svc.categoryName
                 svc.description.isNotBlank() -> svc.description
                 else -> "Service"
             }
+            val label = if (svc.qty > 1) "$base  × ${svc.qty}" else base
             c.drawText(label.take(30), m + 32f, sy + 42f, text(dark, 34f))
-            c.drawText(money(svc.price), r - 32f, sy + 42f, text(dark, 34f, bold = true, align = Paint.Align.RIGHT))
+            c.drawText(money(svc.lineTotal), r - 32f, sy + 42f, text(dark, 34f, bold = true, align = Paint.Align.RIGHT))
             sy += svcRowH
         }
         y += svcCardH + 26f

@@ -12,9 +12,12 @@ import com.shena.mybookings.data.repository.UserRepository
 import com.shena.mybookings.domain.Financials
 import com.shena.mybookings.util.epochToLocalDate
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -35,10 +38,26 @@ data class DashboardState(
 
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
-    userRepo: UserRepository,
-    bookingRepo: BookingRepository,
-    transactionRepo: TransactionRepository,
+    private val userRepo: UserRepository,
+    private val bookingRepo: BookingRepository,
+    private val transactionRepo: TransactionRepository,
 ) : ViewModel() {
+
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing = _refreshing.asStateFlow()
+
+    /** Pull-to-refresh: force a fresh server fetch; the live flows then re-emit. */
+    fun refresh() {
+        viewModelScope.launch {
+            _refreshing.value = true
+            runCatching {
+                bookingRepo.refresh()
+                transactionRepo.refresh()
+                userRepo.refresh()
+            }
+            _refreshing.value = false
+        }
+    }
 
     val state = combine(
         userRepo.profileFlow(),

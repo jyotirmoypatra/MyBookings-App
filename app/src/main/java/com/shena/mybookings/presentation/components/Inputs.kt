@@ -3,6 +3,7 @@ package com.shena.mybookings.presentation.components
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.DropdownMenuItem
@@ -40,6 +41,7 @@ fun AppTextField(
     minLines: Int = 1,
     enabled: Boolean = true,
     placeholder: String? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     OutlinedTextField(
         value = value,
@@ -53,6 +55,7 @@ fun AppTextField(
         shape = MaterialTheme.shapes.small,
         placeholder = placeholder?.let { { Text(it) } },
         leadingIcon = leadingIcon?.let { { Icon(it, contentDescription = null) } },
+        trailingIcon = trailingIcon,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         supportingText = error?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
     )
@@ -71,6 +74,7 @@ fun PhoneField(
     error: String? = null,
     leadingIcon: ImageVector? = null,
     maxDigits: Int = 10,
+    onPickContact: (() -> Unit)? = null,
 ) {
     AppTextField(
         value = value,
@@ -80,6 +84,13 @@ fun PhoneField(
         error = error,
         leadingIcon = leadingIcon,
         keyboardType = KeyboardType.Phone,
+        trailingIcon = onPickContact?.let { cb ->
+            {
+                IconButton(onClick = cb) {
+                    Icon(Icons.Default.Contacts, contentDescription = "Pick from contacts")
+                }
+            }
+        },
     )
 }
 

@@ -6,6 +6,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.DesignServices
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Person
@@ -28,12 +29,15 @@ object Routes {
     const val EARNINGS = "earnings"
     const val NOTIFICATIONS = "notifications"
     const val PROFILE = "profile"
+    const val CHANGE_PASSWORD = "change_password"
+    const val NOTIFICATION_SETTINGS = "notification_settings"
 
     const val BOOKING_ADD = "booking_add"
     const val BOOKING_EDIT = "booking_edit" // booking_edit/{bookingId}
     const val BOOKING_DETAIL = "booking_detail" // booking_detail/{bookingId}
     const val INVOICE = "invoice" // invoice/{bookingId}
 
+    fun bookingsView(view: String) = "$BOOKINGS?view=$view"
     fun bookingEdit(id: String) = "$BOOKING_EDIT/$id"
     fun bookingDetail(id: String) = "$BOOKING_DETAIL/$id"
     fun invoice(id: String) = "$INVOICE/$id"
@@ -52,8 +56,9 @@ val drawerDestinations = listOf(
     DrawerDestination(Routes.CALENDAR, "Calendar", Icons.Default.CalendarMonth),
     DrawerDestination(Routes.SERVICES, "Manage Services", Icons.Default.DesignServices),
     DrawerDestination(Routes.EARNINGS, "Earnings", Icons.Default.Payments),
-    DrawerDestination(Routes.NOTIFICATIONS, "Notifications", Icons.Default.Notifications),
     DrawerDestination(Routes.PROFILE, "My Profile", Icons.Default.Person),
+    DrawerDestination(Routes.CHANGE_PASSWORD, "Change Password", Icons.Default.Lock),
+    DrawerDestination(Routes.NOTIFICATION_SETTINGS, "Reminder & Notification Settings", Icons.Default.Notifications),
 )
 
 /** Primary destinations that show the bottom navigation bar. */

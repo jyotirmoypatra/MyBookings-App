@@ -17,6 +17,12 @@ import javax.inject.Singleton
 class ServiceRepository @Inject constructor(
     private val scope: UserScope,
 ) {
+    /** Forces a server fetch so the live listeners emit the freshest data (pull-to-refresh). */
+    suspend fun refresh() {
+        if (scope.uid == null) return
+        runCatching { scope.services().get(com.google.firebase.firestore.Source.SERVER).await() }
+    }
+
     fun servicesFlow(): Flow<List<ServiceCategory>> =
         if (scope.uid == null) flowOf(emptyList())
         else scope.services().orderBy("createdAt", Query.Direction.ASCENDING)

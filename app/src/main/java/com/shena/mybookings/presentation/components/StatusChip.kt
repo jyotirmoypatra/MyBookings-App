@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shena.mybookings.data.model.BookingStatus
@@ -34,14 +35,20 @@ fun StatusChip(status: BookingStatus, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun Pill(text: String, fg: Color, bg: Color, modifier: Modifier = Modifier) {
+fun Pill(
+    text: String,
+    fg: Color,
+    bg: Color,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.labelSmall,
+) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelSmall,
+        style = style,
         fontWeight = FontWeight.SemiBold,
         color = fg,
         modifier = modifier
             .background(bg, RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = 12.dp, vertical = 5.dp),
     )
 }

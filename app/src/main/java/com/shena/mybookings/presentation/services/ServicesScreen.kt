@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -21,13 +20,11 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,43 +43,54 @@ import com.shena.mybookings.data.model.ServiceCategory
 import com.shena.mybookings.data.model.SubCategory
 import com.shena.mybookings.presentation.components.AppTextField
 import com.shena.mybookings.presentation.components.EmptyState
+import com.shena.mybookings.presentation.components.LoadingBox
 import com.shena.mybookings.presentation.components.LocalCurrencyCode
+import com.shena.mybookings.presentation.components.PullRefresh
 import com.shena.mybookings.presentation.components.SectionCard
 import com.shena.mybookings.util.Validators
 import com.shena.mybookings.util.formatMoney
 
 @Composable
 fun ServicesScreen(vm: ServicesViewModel = hiltViewModel()) {
-    val services by vm.services.collectAsStateWithLifecycle()
+    val ui by vm.services.collectAsStateWithLifecycle()
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     var categoryDialog by remember { mutableStateOf<DialogTarget?>(null) }
     var subDialog by remember { mutableStateOf<SubDialogTarget?>(null) }
     var confirmDelete by remember { mutableStateOf<ServiceCategory?>(null) }
+    var confirmDeleteSub by remember { mutableStateOf<SubDeleteTarget?>(null) }
 
     Box(Modifier.fillMaxSize()) {
-        if (services.isEmpty()) {
-            EmptyState(
-                icon = Icons.Default.DesignServices,
-                title = "No services yet",
-                message = "Add your Mehendi and Nail Art categories so you can create bookings.",
-                modifier = Modifier.align(Alignment.Center),
-            )
-        } else {
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 16.dp, 16.dp, 96.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(services, key = { it.id }) { category ->
-                    CategoryCard(
-                        category = category,
-                        onEdit = { categoryDialog = DialogTarget(category) },
-                        onDelete = { confirmDelete = category },
-                        onToggleActive = { vm.setCategoryActive(category.id, it) },
-                        onAddSub = { subDialog = SubDialogTarget(category.id, null) },
-                        onEditSub = { sub -> subDialog = SubDialogTarget(category.id, sub) },
-                        onToggleSub = { sub -> vm.updateSubcategory(category.id, sub.copy(isActive = !sub.isActive)) },
-                        onDeleteSub = { sub -> vm.deleteSubcategory(category.id, sub.id) },
-                    )
+        when {
+            ui.loading -> LoadingBox()
+            else -> PullRefresh(refreshing = refreshing, onRefresh = vm::refresh) {
+                if (ui.list.isEmpty()) {
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        item {
+                            EmptyState(
+                                icon = Icons.Default.DesignServices,
+                                title = "No services yet",
+                                message = "Add your Mehendi and Nail Art categories so you can create bookings.",
+                                modifier = Modifier.fillParentMaxSize(),
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 16.dp, 16.dp, 96.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(ui.list, key = { it.id }) { category ->
+                            CategoryCard(
+                                category = category,
+                                onEdit = { categoryDialog = DialogTarget(category) },
+                                onDelete = { confirmDelete = category },
+                                onAddSub = { subDialog = SubDialogTarget(category.id, null) },
+                                onEditSub = { sub -> subDialog = SubDialogTarget(category.id, sub) },
+                                onDeleteSub = { sub -> confirmDeleteSub = SubDeleteTarget(category.id, sub) },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -132,20 +140,33 @@ fun ServicesScreen(vm: ServicesViewModel = hiltViewModel()) {
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },
         )
     }
+
+    confirmDeleteSub?.let { target ->
+        AlertDialog(
+            onDismissRequest = { confirmDeleteSub = null },
+            title = { Text("Delete ${target.sub.name}?") },
+            text = { Text("This removes the subcategory. Existing bookings and invoices keep their saved service details.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.deleteSubcategory(target.categoryId, target.sub.id); confirmDeleteSub = null
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDeleteSub = null }) { Text("Cancel") } },
+        )
+    }
 }
 
 private data class DialogTarget(val category: ServiceCategory?)
 private data class SubDialogTarget(val categoryId: String, val sub: SubCategory?)
+private data class SubDeleteTarget(val categoryId: String, val sub: SubCategory)
 
 @Composable
 private fun CategoryCard(
     category: ServiceCategory,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onToggleActive: (Boolean) -> Unit,
     onAddSub: () -> Unit,
     onEditSub: (SubCategory) -> Unit,
-    onToggleSub: (SubCategory) -> Unit,
     onDeleteSub: (SubCategory) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(true) }
@@ -159,20 +180,12 @@ private fun CategoryCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            IconButton(onClick = { expanded = !expanded }) {
-                Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AssistChip(onClick = {}, label = {
-                Text(if (category.isActive) "Active" else "Inactive")
-            })
-            Spacer(Modifier.width(8.dp))
-            Switch(checked = category.isActive, onCheckedChange = onToggleActive)
-            Spacer(Modifier.weight(1f))
             IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, "Edit", modifier = Modifier.size(20.dp)) }
             IconButton(onClick = onDelete) {
                 Icon(Icons.Default.Delete, "Delete", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
+            }
+            IconButton(onClick = { expanded = !expanded }) {
+                Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
             }
         }
 
@@ -185,9 +198,7 @@ private fun CategoryCard(
             category.subcategories.forEach { sub ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text(sub.name, style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = if (sub.isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(sub.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         val sub2 = buildString {
                             if (sub.defaultPrice > 0) append(formatMoney(sub.defaultPrice, currency))
                             if (sub.description.isNotBlank()) {
@@ -200,7 +211,6 @@ private fun CategoryCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Switch(checked = sub.isActive, onCheckedChange = { onToggleSub(sub) })
                     IconButton(onClick = { onEditSub(sub) }) { Icon(Icons.Default.Edit, "Edit", modifier = Modifier.size(18.dp)) }
                     IconButton(onClick = { onDeleteSub(sub) }) {
                         Icon(Icons.Default.Delete, "Delete", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)

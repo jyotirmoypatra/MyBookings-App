@@ -47,14 +47,23 @@ class NotificationRepository @Inject constructor(
         Resource.Error(e.friendlyMessage(), e)
     }
 
-    suspend fun markRead(id: String) {
-        runCatching { scope.notifications().document(id).update("isRead", true).await() }
+    // NOTE: we re-write the whole object via the POJO serializer instead of
+    // update("isRead", true). Firestore maps the Kotlin boolean getter isRead() to a
+    // different stored field name, so a literal field update writes a key the deserializer
+    // never reads back — leaving the notification "unread". set() keeps naming consistent.
+    suspend fun markRead(notification: AppNotification) {
+        runCatching {
+            scope.notifications().document(notification.id)
+                .set(notification.copy(isRead = true)).await()
+        }
     }
 
-    suspend fun markAllRead(ids: List<String>) {
+    suspend fun markAllRead(notifications: List<AppNotification>) {
         runCatching {
             val batch = scope.newBatch()
-            ids.forEach { batch.update(scope.notifications().document(it), "isRead", true) }
+            notifications.forEach { n ->
+                batch.set(scope.notifications().document(n.id), n.copy(isRead = true))
+            }
             batch.commit().await()
         }
     }

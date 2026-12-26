@@ -42,6 +42,12 @@ class UserRepository @Inject constructor(
         scope.userDoc().get().await().toObject(UserProfile::class.java)
     }.getOrNull()
 
+    /** Forces a server fetch so the live listener emits the freshest profile (pull-to-refresh). */
+    suspend fun refresh() {
+        if (scope.uid == null) return
+        runCatching { scope.userDoc().get(com.google.firebase.firestore.Source.SERVER).await() }
+    }
+
     /** Creates the user document right after registration (setup not yet complete). */
     suspend fun createInitialProfile(email: String): Resource<Unit> = try {
         val now = System.currentTimeMillis()

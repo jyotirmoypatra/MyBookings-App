@@ -38,12 +38,13 @@ data class BookingFormState(
     val selectedSub: SubCategory? = null,
     val serviceDescription: String = "",
     val servicePrice: String = "",
+    val serviceQuantity: String = "1",
     val services: List<ServiceSnapshot> = emptyList(),
+    val editingServiceIndex: Int? = null, // null = adding a new service in the dialog
     val bookingDate: Long = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
     val bookingTimeMinutes: Int = 600,
     val advance: String = "",
     val paymentMethod: PaymentMethod = PaymentMethod.CASH,
-    val specialInstructions: String = "",
     val notes: String = "",
     val status: BookingStatus = BookingStatus.PENDING,
     val nameError: String? = null,
@@ -89,7 +90,6 @@ class BookingFormViewModel @Inject constructor(
                     services = b.serviceList,
                     bookingDate = b.bookingDate,
                     bookingTimeMinutes = b.bookingTimeMinutes,
-                    specialInstructions = b.specialInstructions,
                     notes = b.notes,
                     status = b.status,
                 )
@@ -101,69 +101,97 @@ class BookingFormViewModel @Inject constructor(
     fun onPhone(v: String) = _state.update { it.copy(customerPhone = v, phoneError = null) }
     fun onCustomerAddress(v: String) = _state.update { it.copy(customerAddress = v) }
     fun onCategory(c: ServiceCategory) = _state.update {
-        it.copy(selectedCategory = c, selectedSub = null, serviceError = null)
+        // Changing the category resets the sub-selection and refreshes the price to the
+        // category's default (cleared if it has none), so a new choice starts fresh.
+        it.copy(
+            selectedCategory = c,
+            selectedSub = null,
+            serviceError = null,
+            servicePrice = if (c.defaultPrice > 0) c.defaultPrice.toLong().toString() else "",
+            serviceDescription = c.description,
+        )
     }
     fun onSub(s: SubCategory) = _state.update {
+        // Always take the newly selected subcategory's price/description, even on a re-select.
         it.copy(
             selectedSub = s,
             serviceError = null,
-            servicePrice = if (it.servicePrice.isBlank() && s.defaultPrice > 0) s.defaultPrice.toLong().toString() else it.servicePrice,
-            serviceDescription = it.serviceDescription.ifBlank { s.description },
+            servicePrice = if (s.defaultPrice > 0) s.defaultPrice.toLong().toString() else it.servicePrice,
+            serviceDescription = s.description.ifBlank { it.serviceDescription },
         )
     }
     fun onServiceDescription(v: String) = _state.update { it.copy(serviceDescription = v) }
     fun onDate(v: Long) = _state.update { it.copy(bookingDate = v) }
     fun onTime(v: Int) = _state.update { it.copy(bookingTimeMinutes = v) }
     fun onServicePrice(v: String) = _state.update { it.copy(servicePrice = v.sanitizeAmount(), priceError = null) }
+    fun onServiceQuantity(v: String) = _state.update { it.copy(serviceQuantity = v.filter { c -> c.isDigit() }.take(4)) }
     fun onAdvance(v: String) = _state.update { it.copy(advance = v.sanitizeAmount(), advanceError = null) }
 
-    /** Adds the currently selected service (category/subcategory + price) to the booking's list. */
-    fun addService() {
-        val s = _state.value
-        val price = Validators.parseAmount(s.servicePrice)
-        val serviceErr = if (s.selectedCategory == null && s.serviceDescription.isBlank()) "Choose a service" else null
-        val priceErr = if (price == null || price <= 0) "Enter a valid price" else null
-        if (serviceErr != null || priceErr != null) {
-            _state.update { it.copy(serviceError = serviceErr, priceError = priceErr) }
-            return
-        }
-        val snapshot = buildSnapshot(s, price!!)
-        _state.update {
-            it.copy(
-                services = it.services + snapshot,
-                selectedCategory = null,
-                selectedSub = null,
-                serviceDescription = "",
-                servicePrice = "",
-                serviceError = null,
-                priceError = null,
-            )
-        }
+    /** Clears the service editor fields for a fresh "Add service" dialog. */
+    fun startAddService() = _state.update {
+        it.copy(
+            editingServiceIndex = null,
+            selectedCategory = null, selectedSub = null,
+            serviceDescription = "", servicePrice = "", serviceQuantity = "1",
+            serviceError = null, priceError = null,
+        )
     }
 
-    fun removeService(index: Int) = _state.update {
-        it.copy(services = it.services.filterIndexed { i, _ -> i != index })
-    }
-
-    /** Pulls an already-added service back into the editor so its category/price can be changed. */
+    /** Loads an existing service into the editor so the dialog can edit it in place. */
     fun editService(index: Int) {
         val svc = _state.value.services.getOrNull(index) ?: return
         val cat = categories.value.firstOrNull { it.id == svc.categoryId }
         val sub = cat?.subcategories?.firstOrNull { it.id == svc.subcategoryId }
         _state.update {
             it.copy(
-                services = it.services.filterIndexed { i, _ -> i != index },
+                editingServiceIndex = index,
                 selectedCategory = cat,
                 selectedSub = sub,
                 serviceDescription = svc.description,
                 servicePrice = if (svc.price > 0) svc.price.toLong().toString() else "",
+                serviceQuantity = svc.qty.toString(),
                 serviceError = null,
                 priceError = null,
             )
         }
     }
+
+    /** Dismisses the dialog without changing the list. */
+    fun cancelService() = startAddService()
+
+    /**
+     * Validates and commits the dialog's service — appends a new one, or replaces the one being
+     * edited. Returns true when the dialog should close.
+     */
+    fun commitService(): Boolean {
+        val s = _state.value
+        val price = Validators.parseAmount(s.servicePrice)
+        val serviceErr = if (s.selectedCategory == null && s.serviceDescription.isBlank()) "Choose a service" else null
+        val priceErr = if (price == null || price <= 0) "Enter a valid price" else null
+        if (serviceErr != null || priceErr != null) {
+            _state.update { it.copy(serviceError = serviceErr, priceError = priceErr) }
+            return false
+        }
+        val snapshot = buildSnapshot(s, price!!)
+        _state.update {
+            val list = if (s.editingServiceIndex != null)
+                s.services.mapIndexed { i, old -> if (i == s.editingServiceIndex) snapshot else old }
+            else s.services + snapshot
+            it.copy(
+                services = list,
+                editingServiceIndex = null,
+                selectedCategory = null, selectedSub = null,
+                serviceDescription = "", servicePrice = "", serviceQuantity = "1",
+                serviceError = null, priceError = null,
+            )
+        }
+        return true
+    }
+
+    fun removeService(index: Int) = _state.update {
+        it.copy(services = it.services.filterIndexed { i, _ -> i != index })
+    }
     fun onPaymentMethod(m: PaymentMethod) = _state.update { it.copy(paymentMethod = m) }
-    fun onInstructions(v: String) = _state.update { it.copy(specialInstructions = v) }
     fun onNotes(v: String) = _state.update { it.copy(notes = v) }
     fun onStatus(s: BookingStatus) = _state.update { it.copy(status = s) }
 
@@ -171,25 +199,19 @@ class BookingFormViewModel @Inject constructor(
         val s = _state.value
         val nameErr = Validators.requiredError(s.customerName, "Customer name")
         val phoneErr = Validators.phoneError(s.customerPhone)
-        // Include a service that was filled in the add-row but not yet tapped "Add".
-        val pending = run {
-            val p = Validators.parseAmount(s.servicePrice)
-            if ((s.selectedCategory != null || s.serviceDescription.isNotBlank()) && p != null && p > 0)
-                buildSnapshot(s, p) else null
-        }
-        val allServices = s.services + listOfNotNull(pending)
-        val serviceErr = if (allServices.isEmpty()) "Add at least one service" else null
-        val total = allServices.sumOf { it.price }
+        val allServices = s.services
+        val total = allServices.sumOf { it.lineTotal }
         val advance = Validators.parseAmount(s.advance) ?: 0.0
         val advanceErr = when {
             s.advance.isNotBlank() && Validators.parseAmount(s.advance) == null -> "Invalid amount"
             total > 0 && advance > total -> "Advance can't exceed total"
             else -> null
         }
-        if (nameErr != null || phoneErr != null || serviceErr != null || advanceErr != null) {
+        val noServices = allServices.isEmpty()
+        if (nameErr != null || phoneErr != null || noServices || advanceErr != null) {
             _state.update {
-                it.copy(nameError = nameErr, phoneError = phoneErr,
-                    serviceError = serviceErr, advanceError = advanceErr)
+                it.copy(nameError = nameErr, phoneError = phoneErr, advanceError = advanceErr,
+                    error = if (noServices) "Add at least one service." else it.error)
             }
             return
         }
@@ -216,7 +238,6 @@ class BookingFormViewModel @Inject constructor(
                     services = allServices,
                     totalPrice = total,
                     status = s.status,
-                    specialInstructions = s.specialInstructions.trim(),
                     notes = s.notes.trim(),
                 )
                 finish(bookingRepo.updateBooking(updated).toUnitResource(), s.editingId, updated, isNew = false)
@@ -232,7 +253,6 @@ class BookingFormViewModel @Inject constructor(
                     services = allServices,
                     totalPrice = total,
                     status = s.status,
-                    specialInstructions = s.specialInstructions.trim(),
                     notes = s.notes.trim(),
                 )
                 when (val r = bookingRepo.createBooking(booking, advance, s.paymentMethod, s.bookingDate)) {
@@ -263,6 +283,7 @@ class BookingFormViewModel @Inject constructor(
             subcategoryName = sub?.name ?: "",
             description = s.serviceDescription.trim(),
             price = price,
+            quantity = s.serviceQuantity.toIntOrNull()?.coerceAtLeast(1) ?: 1,
         )
     }
 

@@ -47,7 +47,8 @@ fun SectionHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface)
         if (actionLabel != null && onAction != null) {
             TextButton(onClick = onAction) { Text(actionLabel) }
         }
@@ -70,9 +71,8 @@ fun InfoRow(label: String, value: String, emphasize: Boolean = false, modifier: 
         Text(
             value,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (emphasize) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (emphasize) MaterialTheme.colorScheme.onSurface
-            else MaterialTheme.colorScheme.onSurface,
+            fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f, fill = false),
         )
     }

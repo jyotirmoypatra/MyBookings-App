@@ -24,6 +24,12 @@ class TransactionRepository @Inject constructor(
         else scope.transactions().orderBy("transactionDate", Query.Direction.DESCENDING)
             .snapshotsAsFlow<Transaction>()
 
+    /** Forces a server fetch so the live listeners emit the freshest data (pull-to-refresh). */
+    suspend fun refresh() {
+        if (scope.uid == null) return
+        runCatching { scope.transactions().get(com.google.firebase.firestore.Source.SERVER).await() }
+    }
+
     fun transactionsForBooking(bookingId: String): Flow<List<Transaction>> =
         if (scope.uid == null) flowOf(emptyList())
         else scope.transactions().whereEqualTo("bookingId", bookingId)

@@ -68,7 +68,7 @@ fun NotificationsScreen(vm: NotificationsViewModel = hiltViewModel()) {
                 items(notifications, key = { it.id }) { n ->
                     NotificationCard(
                         n = n,
-                        onClick = { if (!n.isRead) vm.markRead(n.id) },
+                        onClick = { if (!n.isRead) vm.markRead(n) },
                         onDelete = { vm.delete(n.id) },
                     )
                 }

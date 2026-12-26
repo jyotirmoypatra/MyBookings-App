@@ -13,11 +13,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -33,6 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -100,24 +105,40 @@ fun BookingDetailScreen(
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(b.customerName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(2.dp))
                     Text(b.customerPhone, style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 StatusChip(b.status)
             }
-            HorizontalDivider(Modifier.padding(vertical = 10.dp))
-            b.serviceList.forEach { svc ->
-                val name = svc.subcategoryName.ifBlank { svc.categoryName }.ifBlank { "Service" }
-                val label = if (svc.subcategoryName.isNotBlank() && svc.categoryName.isNotBlank())
-                    "${svc.categoryName} · $name" else name
-                InfoRow(label, formatMoney(svc.price, currency))
-                if (svc.description.isNotBlank()) InfoRow("  Note", svc.description)
+
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth()) {
+                MetaRow(Icons.Default.CalendarToday, formatDate(b.bookingDate), Modifier.weight(1f))
+                MetaRow(Icons.Default.Schedule, formatTime(b.bookingTimeMinutes), Modifier.weight(1f))
             }
-            if (b.customerAddress.isNotBlank()) InfoRow("Address", b.customerAddress)
-            InfoRow("Date", formatDate(b.bookingDate))
-            InfoRow("Time", formatTime(b.bookingTimeMinutes))
-            if (b.specialInstructions.isNotBlank()) InfoRow("Instructions", b.specialInstructions)
-            if (b.notes.isNotBlank()) InfoRow("Notes", b.notes)
+            if (b.customerAddress.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                MetaRow(Icons.Default.LocationOn, b.customerAddress)
+            }
+
+            HorizontalDivider(Modifier.padding(vertical = 14.dp))
+            CardLabel("SERVICES")
+            Spacer(Modifier.height(10.dp))
+            b.serviceList.forEachIndexed { i, svc ->
+                if (i > 0) Spacer(Modifier.height(12.dp))
+                val name = svc.subcategoryName.ifBlank { svc.categoryName }.ifBlank { "Service" }
+                val title = if (svc.subcategoryName.isNotBlank() && svc.categoryName.isNotBlank())
+                    "${svc.categoryName} · $name" else name
+                ServiceRow(title, svc.qty, svc.description, formatMoney(svc.lineTotal, currency))
+            }
+
+            if (b.notes.isNotBlank()) {
+                HorizontalDivider(Modifier.padding(vertical = 14.dp))
+                CardLabel("NOTES")
+                Spacer(Modifier.height(6.dp))
+                Text(b.notes, style = MaterialTheme.typography.bodyMedium)
+            }
         }
 
         Spacer(Modifier.height(16.dp))
@@ -129,13 +150,18 @@ fun BookingDetailScreen(
             if (bf.totalRefunded > 0) InfoRow("Refunded", "- ${formatMoney(bf.totalRefunded, currency)}")
             InfoRow("Net received", formatMoney(bf.netReceived, currency))
             HorizontalDivider(Modifier.padding(vertical = 6.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Remaining balance", style = MaterialTheme.typography.titleSmall)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Remaining balance", style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold)
                 Pill(
                     text = formatMoney(bf.pending, currency),
-                    fg = if (bf.pending > 0) Danger else Success,
-                    bg = if (bf.pending > 0) MaterialTheme.colorScheme.errorContainer
-                    else MaterialTheme.colorScheme.tertiaryContainer,
+                    fg = Color.White,
+                    bg = if (bf.pending > 0) MaterialTheme.colorScheme.error else Success,
+                    style = MaterialTheme.typography.titleSmall,
                 )
             }
         }
@@ -274,6 +300,49 @@ fun BookingDetailScreen(
                 vm.cancel(by, reason, refund, method, date); showCancel = false
             },
         )
+    }
+}
+
+@Composable
+private fun CardLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun MetaRow(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun ServiceRow(title: String, qty: Int, note: String, price: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                if (qty > 1) {
+                    Spacer(Modifier.width(8.dp))
+                    Text("× $qty", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (note.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(note, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(price, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
     }
 }
 

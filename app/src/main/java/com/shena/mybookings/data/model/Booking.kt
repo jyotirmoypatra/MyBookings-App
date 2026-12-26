@@ -13,8 +13,15 @@ data class ServiceSnapshot(
     val subcategoryId: String = "",
     val subcategoryName: String = "",
     val description: String = "",
-    val price: Double = 0.0,
-)
+    val price: Double = 0.0,      // unit price
+    val quantity: Int = 1,
+) {
+    /** Effective count (legacy records with no quantity count as 1). */
+    val qty: Int get() = quantity.coerceAtLeast(1)
+
+    /** Line total for this service = unit price × quantity. */
+    val lineTotal: Double get() = price * qty
+}
 
 data class CancellationDetails(
     val cancelledBy: CancelledBy = CancelledBy.CUSTOMER,

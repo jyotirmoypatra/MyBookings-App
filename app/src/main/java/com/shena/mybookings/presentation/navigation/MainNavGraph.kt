@@ -20,6 +20,8 @@ import com.shena.mybookings.presentation.dashboard.DashboardScreen
 import com.shena.mybookings.presentation.earnings.EarningsScreen
 import com.shena.mybookings.presentation.invoice.InvoiceScreen
 import com.shena.mybookings.presentation.notifications.NotificationsScreen
+import com.shena.mybookings.presentation.profile.ChangePasswordScreen
+import com.shena.mybookings.presentation.profile.NotificationSettingsScreen
 import com.shena.mybookings.presentation.profile.ProfileScreen
 import com.shena.mybookings.presentation.services.ServicesScreen
 
@@ -36,13 +38,22 @@ fun MainNavGraph(nav: NavHostController, modifier: Modifier = Modifier) {
                 onViewCalendar = { nav.navigate(Routes.CALENDAR) },
                 onViewEarnings = { nav.navigate(Routes.EARNINGS) },
                 onOpenBooking = { nav.navigate(Routes.bookingDetail(it)) },
+                onOpenBookings = { view ->
+                    nav.navigate(Routes.bookingsView(view)) {
+                        popUpTo(Routes.DASHBOARD)
+                        launchSingleTop = true
+                    }
+                },
                 onCompleteProfile = { nav.navigate(Routes.PROFILE) },
             )
         }
         composable(Routes.CALENDAR) {
             CalendarScreen(onOpen = { nav.navigate(Routes.bookingDetail(it)) })
         }
-        composable(Routes.BOOKINGS) {
+        composable(
+            "${Routes.BOOKINGS}?view={view}",
+            arguments = listOf(navArgument("view") { type = NavType.StringType; defaultValue = "ALL" }),
+        ) {
             BookingsScreen(
                 onAdd = { nav.navigate(Routes.BOOKING_ADD) },
                 onOpen = { nav.navigate(Routes.bookingDetail(it)) },
@@ -52,6 +63,8 @@ fun MainNavGraph(nav: NavHostController, modifier: Modifier = Modifier) {
         composable(Routes.EARNINGS) { EarningsScreen() }
         composable(Routes.NOTIFICATIONS) { NotificationsScreen() }
         composable(Routes.PROFILE) { ProfileScreen() }
+        composable(Routes.CHANGE_PASSWORD) { ChangePasswordScreen() }
+        composable(Routes.NOTIFICATION_SETTINGS) { NotificationSettingsScreen() }
 
         composable(Routes.BOOKING_ADD) {
             BookingFormScreen(onSaved = { nav.navigateUp() })

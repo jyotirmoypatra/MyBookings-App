@@ -10,10 +10,15 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+data class ServicesUi(
+    val list: List<ServiceCategory> = emptyList(),
+    val loading: Boolean = true,
+)
 
 @HiltViewModel
 class ServicesViewModel @Inject constructor(
@@ -21,7 +26,20 @@ class ServicesViewModel @Inject constructor(
 ) : ViewModel() {
 
     val services = repo.servicesFlow()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .map { ServicesUi(list = it, loading = false) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ServicesUi())
+
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing = _refreshing.asStateFlow()
+
+    /** Pull-to-refresh: force a fresh server fetch; the live flow then re-emits. */
+    fun refresh() {
+        viewModelScope.launch {
+            _refreshing.value = true
+            runCatching { repo.refresh() }
+            _refreshing.value = false
+        }
+    }
 
     private val _message = MutableStateFlow<String?>(null)
     val message = _message.asStateFlow()

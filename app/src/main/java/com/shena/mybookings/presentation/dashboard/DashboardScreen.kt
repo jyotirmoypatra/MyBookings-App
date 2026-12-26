@@ -6,9 +6,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EventAvailable
@@ -43,7 +47,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shena.mybookings.data.model.Transaction
 import com.shena.mybookings.data.model.TransactionType
 import com.shena.mybookings.presentation.bookings.BookingRow
+import com.shena.mybookings.presentation.components.LoadingBox
 import com.shena.mybookings.presentation.components.LocalCurrencyCode
+import com.shena.mybookings.presentation.components.PullRefresh
 import com.shena.mybookings.presentation.components.SectionCard
 import com.shena.mybookings.presentation.components.SectionHeader
 import com.shena.mybookings.presentation.components.StatCard
@@ -62,14 +68,19 @@ fun DashboardScreen(
     onViewCalendar: () -> Unit,
     onViewEarnings: () -> Unit,
     onOpenBooking: (String) -> Unit,
+    onOpenBookings: (String) -> Unit,
     onCompleteProfile: () -> Unit,
     vm: DashboardViewModel = hiltViewModel(),
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val currency = LocalCurrencyCode.current
 
-    LazyColumn(
-        Modifier.fillMaxWidth(),
+    PullRefresh(refreshing = refreshing, onRefresh = vm::refresh) {
+      if (s.loading) {
+        LoadingBox()
+      } else LazyColumn(
+        Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -87,33 +98,44 @@ fun DashboardScreen(
             )
         }
 
-        // Stats grid (2 columns)
+        // Stats grid (2 columns) — each tile drills into the matching booking list.
         val stats = listOf(
-            Stat("Today's Bookings", s.todayCount.toString(), Icons.Default.Today, Rose),
-            Stat("Upcoming", s.upcomingCount.toString(), Icons.Default.EventAvailable, StatusConfirmed),
-            Stat("Pending", s.pendingCount.toString(), Icons.Default.HourglassEmpty, StatusPending),
-            Stat("Confirmed", s.confirmedCount.toString(), Icons.Default.CheckCircle, StatusConfirmed),
-            Stat("Completed", s.completedCount.toString(), Icons.Default.PendingActions, StatusCompleted),
-            Stat("Total Earnings", formatMoney(s.totalEarnings, currency), Icons.Default.TrendingUp, Success),
-            Stat("Pending Payments", formatMoney(s.pendingPayments, currency), Icons.Default.AccountBalanceWallet, StatusPending),
+            Stat("Today's Bookings", s.todayCount.toString(), Icons.Default.Today, Rose) { onOpenBookings("TODAY") },
+            Stat("Upcoming", s.upcomingCount.toString(), Icons.Default.EventAvailable, StatusConfirmed) { onOpenBookings("UPCOMING") },
+            Stat("Pending", s.pendingCount.toString(), Icons.Default.HourglassEmpty, StatusPending) { onOpenBookings("PENDING") },
+            Stat("Confirmed", s.confirmedCount.toString(), Icons.Default.CheckCircle, StatusConfirmed) { onOpenBookings("CONFIRMED") },
+            Stat("Completed", s.completedCount.toString(), Icons.Default.PendingActions, StatusCompleted) { onOpenBookings("COMPLETED") },
+            Stat("Total Earnings", formatMoney(s.totalEarnings, currency), Icons.Default.TrendingUp, Success) { onViewEarnings() },
         )
-        items2(stats) { a, b ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard(a.label, a.value, a.icon, a.accent, Modifier.weight(1f))
-                if (b != null) StatCard(b.label, b.value, b.icon, b.accent, Modifier.weight(1f))
-                else Spacer(Modifier.weight(1f))
+        rows2(stats) { row ->
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                row.forEach { a ->
+                    StatCard(a.label, a.value, a.icon, a.accent,
+                        Modifier.weight(1f).fillMaxHeight(), onClick = a.onClick)
+                }
+                repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
 
+        // Pending payments paired with a quick "New Booking" action.
         item {
-            SectionCard {
-                SectionHeader("Quick actions")
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickAction("New Booking", Icons.AutoMirrored.Filled.ListAlt, onAddBooking, Modifier.weight(1f))
-                    QuickAction("Calendar", Icons.Default.CalendarMonth, onViewCalendar, Modifier.weight(1f))
-                    QuickAction("Earnings", Icons.Default.Payments, onViewEarnings, Modifier.weight(1f))
-                }
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                StatCard(
+                    "Pending Payments", formatMoney(s.pendingPayments, currency),
+                    Icons.Default.AccountBalanceWallet, StatusPending,
+                    Modifier.weight(1f).fillMaxHeight(),
+                    onClick = { onOpenBookings("PENDING_PAYMENT") },
+                )
+                ActionCard(
+                    "New Booking", "Add a booking", Icons.Default.Add, onAddBooking,
+                    Modifier.weight(1f).fillMaxHeight(),
+                )
             }
         }
 
@@ -141,19 +163,23 @@ fun DashboardScreen(
             }
         }
     }
+    }
 }
 
-private data class Stat(val label: String, val value: String, val icon: ImageVector, val accent: androidx.compose.ui.graphics.Color)
+private data class Stat(
+    val label: String,
+    val value: String,
+    val icon: ImageVector,
+    val accent: androidx.compose.ui.graphics.Color,
+    val onClick: (() -> Unit)? = null,
+)
 
-private fun <T> androidx.compose.foundation.lazy.LazyListScope.items2(
+private fun <T> androidx.compose.foundation.lazy.LazyListScope.rows2(
     list: List<T>,
-    row: @Composable (T, T?) -> Unit,
+    row: @Composable (List<T>) -> Unit,
 ) {
-    val pairs = list.chunked(2)
-    items(pairs.size) { i ->
-        val p = pairs[i]
-        row(p[0], p.getOrNull(1))
-    }
+    val chunks = list.chunked(2)
+    items(chunks.size) { i -> row(chunks[i]) }
 }
 
 @Composable
@@ -168,28 +194,37 @@ private fun SetupReminderBanner(onComplete: () -> Unit) {
     }
 }
 
+/** A colored action tile (maroon) that mirrors the StatCard layout. */
 @Composable
-private fun QuickAction(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ActionCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.primaryContainer)
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(12.dp),
     ) {
         Box(
-            Modifier.size(40.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(12.dp)),
+            Modifier
+                .size(32.dp)
+                .background(MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f), RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(18.dp))
         }
-        Spacer(Modifier.height(6.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface)
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 1,
+            modifier = Modifier.padding(top = 10.dp))
+        Text(subtitle, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f))
     }
-    // make the whole tile clickable
 }
 
 @Composable

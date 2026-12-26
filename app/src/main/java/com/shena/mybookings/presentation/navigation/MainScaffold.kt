@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -51,6 +55,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun MainScaffold(onLoggedOut: () -> Unit, vm: MainViewModel = hiltViewModel()) {
     val profile by vm.profile.collectAsStateWithLifecycle()
+    val unread by vm.unreadCount.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -63,9 +68,10 @@ fun MainScaffold(onLoggedOut: () -> Unit, vm: MainViewModel = hiltViewModel()) {
 
     fun navigateTopLevel(route: String) {
         nav.navigate(route) {
-            popUpTo(Routes.DASHBOARD) { saveState = true }
+            // Always collapse back to the dashboard root, so a tab (or Home) lands on a single,
+            // fresh instance — no stale saved state from a dashboard drill-in.
+            popUpTo(Routes.DASHBOARD)
             launchSingleTop = true
-            restoreState = true
         }
     }
 
@@ -103,6 +109,20 @@ fun MainScaffold(onLoggedOut: () -> Unit, vm: MainViewModel = hiltViewModel()) {
                                 }
                             }
                         },
+                        actions = {
+                            // Bell with unread badge, shown on every top-level tab.
+                            if (isTopLevel) {
+                                IconButton(onClick = {
+                                    nav.navigate(Routes.NOTIFICATIONS) { launchSingleTop = true }
+                                }) {
+                                    BadgedBox(badge = {
+                                        if (unread > 0) Badge { Text(if (unread > 99) "99+" else "$unread") }
+                                    }) {
+                                        Icon(Icons.Default.Notifications, contentDescription = "Notifications")
+                                    }
+                                }
+                            }
+                        },
                     )
                 },
                 bottomBar = {
@@ -130,6 +150,7 @@ private fun titleFor(baseRoute: String?, profile: UserProfile?): String =
     drawerDestinations.firstOrNull { it.route == baseRoute }?.label
         ?: when (baseRoute) {
             Routes.DASHBOARD -> profile?.displayBusinessName ?: AppDefaults.BRAND_NAME
+            Routes.NOTIFICATIONS -> "Notifications"
             Routes.BOOKING_ADD -> "New Booking"
             Routes.BOOKING_EDIT -> "Edit Booking"
             Routes.BOOKING_DETAIL -> "Booking Details"
@@ -145,7 +166,7 @@ private fun DrawerContent(
     onSelect: (String) -> Unit,
     onLogout: () -> Unit,
 ) {
-    ModalDrawerSheet {
+    ModalDrawerSheet(modifier = Modifier.fillMaxWidth(0.8f)) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -157,6 +178,7 @@ private fun DrawerContent(
                     name = profile?.displayBusinessName ?: AppDefaults.BRAND_NAME,
                     imageUrl = profile?.businessLogo,
                     size = 56.dp,
+                    fallbackIcon = Icons.Default.Person,
                 )
                 Spacer(Modifier.width(14.dp))
                 Column {

@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -33,6 +35,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shena.mybookings.data.model.BookingStatus
 import com.shena.mybookings.presentation.components.EmptyState
+import com.shena.mybookings.presentation.components.LoadingBox
+import com.shena.mybookings.presentation.components.PullRefresh
 
 @Composable
 fun BookingsScreen(
@@ -40,7 +44,8 @@ fun BookingsScreen(
     onOpen: (String) -> Unit,
     vm: BookingsViewModel = hiltViewModel(),
 ) {
-    val bookings by vm.bookings.collectAsStateWithLifecycle()
+    val ui by vm.bookings.collectAsStateWithLifecycle()
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
 
     Box(Modifier.fillMaxSize()) {
@@ -54,12 +59,25 @@ fun BookingsScreen(
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth().padding(16.dp, 12.dp, 16.dp, 4.dp),
             )
+            if (filter.view != BookingView.ALL) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)) {
+                    FilterChip(
+                        selected = true,
+                        onClick = { vm.setView(BookingView.ALL) },
+                        label = { Text(filter.view.label) },
+                        trailingIcon = {
+                            Icon(Icons.Default.Close, contentDescription = "Clear filter",
+                                modifier = Modifier.size(18.dp))
+                        },
+                    )
+                }
+            }
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilterChip(
-                    selected = filter.status == null,
+                    selected = filter.status == null && filter.view == BookingView.ALL,
                     onClick = { vm.setStatus(null) },
                     label = { Text("All") },
                 )
@@ -71,21 +89,34 @@ fun BookingsScreen(
                     )
                 }
             }
-            if (bookings.isEmpty()) {
-                EmptyState(
-                    icon = Icons.AutoMirrored.Filled.ListAlt,
-                    title = "No bookings here",
-                    message = "Create a booking or lead to see it listed with its payments.",
+            when {
+                ui.loading -> LoadingBox(Modifier.weight(1f))
+                else -> PullRefresh(
+                    refreshing = refreshing,
+                    onRefresh = vm::refresh,
                     modifier = Modifier.weight(1f),
-                )
-            } else {
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp, 10.dp, 16.dp, 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(bookings, key = { it.booking.id }) { bf ->
-                        BookingRow(bf = bf, onClick = { onOpen(bf.booking.id) })
+                    if (ui.list.isEmpty()) {
+                        LazyColumn(Modifier.fillMaxSize()) {
+                            item {
+                                EmptyState(
+                                    icon = Icons.AutoMirrored.Filled.ListAlt,
+                                    title = "No bookings here",
+                                    message = "Create a booking or lead to see it listed with its payments.",
+                                    modifier = Modifier.fillParentMaxSize(),
+                                )
+                            }
+                        }
+                    } else {
+                        LazyColumn(
+                            Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(16.dp, 10.dp, 16.dp, 96.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(ui.list, key = { it.booking.id }) { bf ->
+                                BookingRow(bf = bf, onClick = { onOpen(bf.booking.id) })
+                            }
+                        }
                     }
                 }
             }

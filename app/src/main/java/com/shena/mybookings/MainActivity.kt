@@ -7,6 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.MaterialTheme
@@ -14,6 +16,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import com.google.firebase.messaging.FirebaseMessaging
 import com.shena.mybookings.data.repository.AuthRepository
 import com.shena.mybookings.data.repository.UserRepository
@@ -41,9 +45,17 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize().imePadding(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    NotificationPermissionEffect()
-                    FcmTokenEffect(authRepo, userRepo)
-                    RootNavHost(authRepo)
+                    val focusManager = LocalFocusManager.current
+                    // Tapping any empty area clears field focus, which dismisses the keyboard.
+                    Box(
+                        Modifier.fillMaxSize().pointerInput(Unit) {
+                            detectTapGestures(onTap = { focusManager.clearFocus() })
+                        },
+                    ) {
+                        NotificationPermissionEffect()
+                        FcmTokenEffect(authRepo, userRepo)
+                        RootNavHost(authRepo)
+                    }
                 }
             }
         }
